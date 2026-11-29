@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-24
 decision-makers: Josh Wright
 ---
@@ -64,8 +64,9 @@ can run a file of the mount and what macOS does with a quarantine attribute on i
 host follows a symlink inside the share, whether root in the guest can mount the share again with
 write access, whether a rename on the host reaches a running guest at once, what Tart does when
 the directory is missing, and whether a `:` in a path can defeat the `:ro` that follows it. The
-owner is the maintainers, and the trigger is a spike on the Mac of an engineer before this ADR is
-accepted (owner answer, 2026-11-24). The design uses `/Volumes/My Shared Files/<name>`, the
+owner is the maintainers, and the trigger is a spike on the Mac of an engineer. The spike needs
+the code of [W-28](../delivery/implementation-plan.md#w-28), so it runs after that work unit and
+before [W-29](../delivery/implementation-plan.md#w-29) (owner decision, 2026-11-30). The design uses `/Volumes/My Shared Files/<name>`, the
 automatic mount
 point that the Tart documentation names for macOS 13 and later.
 

@@ -63,7 +63,7 @@ These are known, recorded, and accepted. They are not vulnerabilities in this pr
   alert on an unknown worker name (target design, section 10.6). The alert sees only a name that
   the operator does not know. It does not detect a stolen token that registers a known name, for
   example the record of one host. This is a residual risk.
-* Proposed, and not yet implemented: [ADR-0021](docs/adrs/0021-mount-operator-files-read-only-in-job-vms.md) lets a profile mount host directories
+* Accepted, and not yet implemented: [ADR-0021](docs/adrs/0021-mount-operator-files-read-only-in-job-vms.md) lets a profile mount host directories
   read-only, and [ADR-0022](docs/adrs/0022-authenticate-the-checkout-with-files-of-a-read-only-mount.md) lets it take a read-only checkout credential from such a mount.
   When they are implemented, the owner accepts these risks (2026-11-24). Orchard runs with
   `--insecure-allow-host-dirs`, so every account with `compute:write`, including another

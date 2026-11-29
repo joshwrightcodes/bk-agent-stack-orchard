@@ -390,8 +390,8 @@ The target design describes the configuration, the credentials, and the observab
 * Acceptance: Given a job that tries to reach the host, another VM, or a private address that the
   profile does not permit. When the job runs. Then the connection fails, and the VM contains no
   cluster agent token.
-* Proposed amendment (owner answer, 2026-11-24, issue #256, [ADR-0021](../adrs/0021-mount-operator-files-read-only-in-job-vms.md), [ADR-0022](../adrs/0022-authenticate-the-checkout-with-files-of-a-read-only-mount.md)). Status:
-  `proposed`. The rest of [PR-030](#pr-030) stays `accepted`.
+* Amendment (owner answer, 2026-11-24, issue #256, [ADR-0021](../adrs/0021-mount-operator-files-read-only-in-job-vms.md), [ADR-0022](../adrs/0022-authenticate-the-checkout-with-files-of-a-read-only-mount.md)). Status:
+  `accepted` (owner decision, 2026-11-30).
   * The sentence "The VM MUST NOT have host directory mounts" becomes: "The VM MUST NOT have a
     writable host directory mount. A profile MAY name host directories that the VM mounts
     read-only."
