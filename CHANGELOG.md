@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/joshwrightcodes/bk-agent-stack-orchard/compare/v0.2.0...v0.2.1) (2026-11-29)
+
+
+### Fixes
+
+* **deps:** update gcr.io/distroless/static-debian13:nonroot docker digest to 8ce6dd8 ([#259](https://github.com/joshwrightcodes/bk-agent-stack-orchard/issues/259)) ([a4ca77a](https://github.com/joshwrightcodes/bk-agent-stack-orchard/commit/a4ca77ad9270b8ac47a22f71e96ca8ffaeb1dc59))
+
 ## [0.2.0](https://github.com/joshwrightcodes/bk-agent-stack-orchard/compare/v0.1.2...v0.2.0) (2026-11-18)
 
 
