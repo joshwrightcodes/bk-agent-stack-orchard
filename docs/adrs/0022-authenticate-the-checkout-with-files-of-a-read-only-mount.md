@@ -174,9 +174,9 @@ through a read-only helper. Prefer the tokens of Buildkite for GitHub.com.
   With `useHttpPath`, git sends the path of the repository, and an entry of `.git-credentials`
   answers only when its path is that path. An entry without a path answers for no repository, so
   each entry MUST name the path of its repository (owner decision, 2026-11-30). Without
-  `useHttpPath`, git sends no path, and an entry with a path never answers (`credential_match` in `credential.c` of git, checked with git
-  2.43.0 on 2026-11-30). The helper answers `get` only, so git never writes
-  to the read-only file or to the keychain. The
+  `useHttpPath`, git sends no path, and an entry with a path never answers (`credential_match` in
+  `credential.c` of git, checked with git 2.43.0 on 2026-11-30). The helper answers `get` only, so
+  git never writes to the read-only file or to the keychain. The
   name is shell text in this helper, which is safe only because a name matches `^[a-z0-9-]+$`. If
   the file does not exist, the script MUST stop before the agent starts, with a message that names
   the mount. With two or more stored values, the agent fails to set its own helper, so a queue that
