@@ -171,10 +171,11 @@ through a read-only helper. Prefer the tokens of Buildkite for GitHub.com.
   !f() { test "$1" = get || exit 0; exec git credential-store --file '/Volumes/My Shared Files/<name>/.git-credentials' get; }; f
   ```
 
-  With `useHttpPath`, git sends the path of the repository. An entry of `.git-credentials` with a
-  path then answers for that repository only, and an entry without a path answers for every
-  repository of its host. Without it, git sends no path, and an entry with a path never answers
-  (git-credentials, `credential.useHttpPath`). The helper answers `get` only, so git never writes
+  With `useHttpPath`, git sends the path of the repository, and an entry of `.git-credentials`
+  answers only when its path is that path. An entry without a path answers for no repository, so
+  each entry MUST name the path of its repository. Without `useHttpPath`, git sends no path, and an
+  entry with a path never answers (`credential_match` in `credential.c` of git, checked with git
+  2.43.0 on 2026-11-30). The helper answers `get` only, so git never writes
   to the read-only file or to the keychain. The
   name is shell text in this helper, which is safe only because a name matches `^[a-z0-9-]+$`. If
   the file does not exist, the script MUST stop before the agent starts, with a message that names
@@ -251,7 +252,7 @@ Review trigger:
   when the mount has no `known_hosts` or `.git-credentials` is missing.
 * Script tests confirm that the stored helper list has the empty value before the helper of the
   mount, that no helper before the empty value answers, that `credential.useHttpPath` is `true`,
-  that an entry with a path answers for its repository only and an entry without a path for each
-  repository of its host, and that the helper ignores `store` and `erase`.
+  that an entry with a path answers for its repository only, that an entry without a path answers
+  for no repository, and that the helper ignores `store` and `erase`.
 * A test on a real Tart VM confirms a checkout of a private repository over SSH, and one over HTTPS
   with `.git-credentials`, with the files of a mount.

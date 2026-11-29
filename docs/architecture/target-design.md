@@ -565,8 +565,9 @@ mount ([ADR-0022](../adrs/0022-authenticate-the-checkout-with-files-of-a-read-on
   `osxkeychain`, and a helper that answers only `get`, from `.git-credentials` of the mount (§6.4),
   as `gitCredentialsSecret` of the stack for Kubernetes does. A helper that answers `store` would
   write back to the read-only file, or to the keychain of the VM. The script also sets
-  `credential.useHttpPath` to `true`, so that an entry with a path answers for its repository
-  only, and an entry without a path for each repository of its host (git-credentials).
+  `credential.useHttpPath` to `true`, so that an entry answers only for the repository of its
+  path. An entry without a path answers for no repository, so each entry of the file MUST name the
+  path of its repository ([ADR-0022](../adrs/0022-authenticate-the-checkout-with-files-of-a-read-only-mount.md)).
 * The operator MUST NOT turn on the tokens of Buildkite for a queue with a profile that sets
   `checkout.gitCredentialsFrom`. `buildkite-agent` v4.10.2 sets its own helper when the tokens are
   on (`internal/job/executor.go`, read on 2026-11-24). With the two or more stored values, the
