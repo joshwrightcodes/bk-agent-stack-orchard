@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 # The Orchard controller, from the release of openai/orchard.
 #
@@ -31,7 +31,7 @@ RUN set -eu; \
     echo "${sum}  ${archive}" | sha256sum -c -; \
     tar -xzf "$archive" orchard LICENSE
 
-FROM gcr.io/distroless/base-debian13:nonroot@sha256:a08d9054afbaf1af9b90fd02cdc7b32236319b5376d374505a41548d42b0c5db
+FROM gcr.io/distroless/base-debian13:nonroot@sha256:7088bf1cdc94a65af4e0d5ad94518ed489a372dec1ece38ff4411c6c15fb5864
 ARG ORCHARD_VERSION
 LABEL org.opencontainers.image.title="orchard" \
       org.opencontainers.image.version="${ORCHARD_VERSION}" \
