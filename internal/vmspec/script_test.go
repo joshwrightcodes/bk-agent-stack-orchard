@@ -16,8 +16,10 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/joshwrightcodes/bk-agent-stack-orchard/internal/profile"
 	"github.com/joshwrightcodes/bk-agent-stack-orchard/internal/vmspec"
@@ -33,6 +35,7 @@ type scriptRun struct {
 	home  string   // HOME of the run
 	// helpers are the credential.helper values of ~/.gitconfig after the run, one for each line.
 	helpers []string
+	sleeps  int // how many times the script ran sleep
 	stderr  string
 	exit    int
 }
@@ -46,6 +49,14 @@ type scriptCase struct {
 	download     string  // "" for a good archive, "fails", "wrong-sha", or "no-agent"
 	imageVersion string  // what the agent of the image prints for --version
 	gitconfig    *string // ~/.gitconfig of the image, and nil for no file
+
+	// hostDirs are the names of the host directories of the profile, and mounted are those that
+	// the guest has when the script starts. late appears after the sleep with the number lateAfter.
+	hostDirs  []string
+	mounted   []string
+	late      string
+	lateAfter int
+	wait      int // the wait for the mounts in seconds, and 0 for the default of 10
 }
 
 // fakeAgent records what it got, so a test can tell which agent started and with what.
@@ -121,6 +132,12 @@ func runScript(t *testing.T, shell string, c scriptCase) scriptRun {
 		`[ -n "$FAKE_CURL_FAILS" ] && { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }`+"\n"+
 		`cp "$FAKE_DIR/archive.tar.gz" "$out"`+"\n", 0o755)
 	write("buildkite-agent", fakeAgent("image"), 0o755)
+	// sleep passes no time. It counts, and it mounts the late directory at its turn, so a test
+	// of the wait for the mounts is exact and quick.
+	write("sleep", "#!/bin/sh\n"+
+		`printf '%s\n' "$*" >>"$FAKE_DIR/sleep.log"`+"\n"+
+		`count=$(awk 'END { print NR }' "$FAKE_DIR/sleep.log")`+"\n"+
+		`if [ -n "$FAKE_LATE" ] && [ "$count" -ge "$FAKE_LATE_AFTER" ]; then mkdir -p "$FAKE_MOUNTS/$FAKE_LATE"; fi`+"\n", 0o755)
 	for _, sub := range []string{"home", "tmp"} {
 		if err := os.Mkdir(filepath.Join(dir, sub), 0o700); err != nil {
 			t.Fatal(err)
@@ -141,6 +158,17 @@ func runScript(t *testing.T, shell string, c scriptCase) scriptRun {
 		write(filepath.Join("home", ".gitconfig"), *c.gitconfig, 0o644)
 	}
 
+	// The mount root of the tests has spaces, as the one of Tart has.
+	mounts := filepath.Join(dir, "My Shared Files")
+	if err := os.Mkdir(mounts, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range c.mounted {
+		if err := os.Mkdir(filepath.Join(mounts, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	tagFile := filepath.Join(dir, "agent-tags")
 	if c.imageTags != nil {
 		write("agent-tags", *c.imageTags, 0o644)
@@ -152,6 +180,13 @@ func runScript(t *testing.T, shell string, c scriptCase) scriptRun {
 	if c.source == "" {
 		r.Profile.Agent.Source = profile.AgentDownload
 	}
+	for _, name := range c.hostDirs {
+		r.Profile.HostDirs = append(r.Profile.HostDirs, profile.HostDir{Name: name, Path: "/opt/bkaso/" + name})
+	}
+	r.Profile.Timeouts.HostDirs = 10 * time.Second
+	if c.wait != 0 {
+		r.Profile.Timeouts.HostDirs = time.Duration(c.wait) * time.Second
+	}
 	vm := build(t, r)
 
 	script := vm.StartupScript.ScriptContent
@@ -160,6 +195,11 @@ func runScript(t *testing.T, shell string, c scriptCase) scriptRun {
 			vmspec.ImageTagsPath, strings.Count(script, vmspec.ImageTagsPath), script)
 	}
 	script = strings.ReplaceAll(script, vmspec.ImageTagsPath, tagFile)
+	if strings.Count(script, vmspec.MountRoot) != 1 {
+		t.Fatalf("the script names %s %d times, want 1: %q",
+			vmspec.MountRoot, strings.Count(script, vmspec.MountRoot), script)
+	}
+	script = strings.ReplaceAll(script, vmspec.MountRoot, mounts)
 
 	// Orchard writes one export line for each variable of the specification before the script.
 	exports := ""
@@ -181,6 +221,9 @@ func runScript(t *testing.T, shell string, c scriptCase) scriptRun {
 		"FAKE_DIR=" + dir,
 		"FAKE_AGENT_EXIT=" + c.agentExit,
 		"FAKE_IMAGE_VERSION=" + version,
+		"FAKE_MOUNTS=" + mounts,
+		"FAKE_LATE=" + c.late,
+		"FAKE_LATE_AFTER=" + strconv.Itoa(c.lateAfter),
 	}
 	if c.sudoFails {
 		cmd.Env = append(cmd.Env, "FAKE_SUDO_FAILS=1")
@@ -202,6 +245,9 @@ func runScript(t *testing.T, shell string, c scriptCase) scriptRun {
 	run.stderr = stderr.String()
 	if log, err := readFake(dir, "sudo.log"); err == nil {
 		run.sudo = strings.Split(strings.TrimSuffix(string(log), "\n"), "\n")
+	}
+	if log, err := readFake(dir, "sleep.log"); err == nil {
+		run.sleeps = strings.Count(string(log), "\n")
 	}
 	if c.gitconfig != nil {
 		//nolint:gosec // G204: the test reads the file of the run with the real git.
@@ -484,6 +530,92 @@ func TestTheScriptLeavesOneCredentialHelper(t *testing.T) {
 		}
 		if _, err := os.Stat(filepath.Join(run.home, ".gitconfig")); err == nil {
 			t.Errorf("%s: the script made a ~/.gitconfig, want none", shell)
+		}
+	}
+}
+
+// T-003. With every mount in place, the script waits for none, says that each is there, and starts
+// the agent. A profile without mounts waits for nothing and says nothing.
+func TestTheScriptStartsTheAgentWhenEachMountIsThere(t *testing.T) {
+	v4 := "buildkite-agent version 4.9.0+15270.735f98f3de5a29a9b3b60a36bbcef4f4e1d9ba17"
+
+	for _, shell := range shells(t) {
+		for _, source := range []profile.AgentSource{profile.AgentDownload, profile.AgentImage} {
+			run := runScript(t, shell, scriptCase{
+				source: source, imageVersion: v4,
+				hostDirs: []string{"fleet-config", "plugin-tools"},
+				mounted:  []string{"fleet-config", "plugin-tools"},
+			})
+
+			if run.exit != 0 || run.agent == "" || run.sleeps != 0 {
+				t.Errorf("%s, %s: exit %d, agent %q, %d sleeps, want 0, an agent, and no wait; stderr: %s",
+					shell, source, run.exit, run.agent, run.sleeps, run.stderr)
+			}
+			for _, name := range []string{"fleet-config", "plugin-tools"} {
+				if !strings.Contains(run.stderr, "the host directory "+name+" is mounted after 0 s") {
+					t.Errorf("%s, %s: stderr = %q, want the line of %s", shell, source, run.stderr, name)
+				}
+			}
+		}
+
+		run := runScript(t, shell, scriptCase{})
+		if run.exit != 0 || run.sleeps != 0 || strings.Contains(run.stderr, "host directory") {
+			t.Errorf("%s: without mounts, exit %d, %d sleeps, stderr %q, want 0, no wait, and no line",
+				shell, run.exit, run.sleeps, run.stderr)
+		}
+	}
+}
+
+// T-003. A mount that the guest gets a moment after the script starts is waited for, and the
+// script says how long it took.
+func TestTheScriptWaitsForAMountThatAppearsLate(t *testing.T) {
+	for _, shell := range shells(t) {
+		run := runScript(t, shell, scriptCase{
+			hostDirs: []string{"fleet-config", "plugin-tools"},
+			mounted:  []string{"fleet-config"},
+			late:     "plugin-tools", lateAfter: 3,
+		})
+
+		if run.exit != 0 || run.agent != "downloaded" || run.sleeps != 3 {
+			t.Errorf("%s: exit %d, agent %q, %d sleeps, want 0, the agent, and 3 sleeps; stderr: %s",
+				shell, run.exit, run.agent, run.sleeps, run.stderr)
+		}
+		if !strings.Contains(run.stderr, "the host directory plugin-tools is mounted after 3 s") {
+			t.Errorf("%s: stderr = %q, want the line that says how long plugin-tools took", shell, run.stderr)
+		}
+	}
+}
+
+// T-003, ADR-0021. A mount that does not appear stops the script before any agent starts, and its
+// line names the mount, so the job page says which directory a host lacks. The wait is one total
+// for all the mounts, not a wait for each.
+func TestTheScriptStartsNoAgentWhenAMountIsMissing(t *testing.T) {
+	for _, shell := range shells(t) {
+		for _, source := range []profile.AgentSource{profile.AgentDownload, profile.AgentImage} {
+			run := runScript(t, shell, scriptCase{
+				source: source, imageVersion: "buildkite-agent version 4.9.0",
+				hostDirs: []string{"fleet-config", "plugin-tools", "git-auth"},
+				mounted:  []string{"fleet-config"},
+				late:     "plugin-tools", lateAfter: 2,
+				wait: 5,
+			})
+
+			if run.exit != 1 || run.agent != "" || run.url != "" {
+				t.Errorf("%s, %s: exit %d, agent %q, download %q, want 1, no agent, and no download",
+					shell, source, run.exit, run.agent, run.url)
+			}
+			if run.sleeps != 5 {
+				t.Errorf("%s, %s: the script slept %d times, want 5, the total wait", shell, source, run.sleeps)
+			}
+			for _, want := range []string{
+				"the host directory git-auth did not appear",
+				"My Shared Files/git-auth",
+				"within 5 s",
+			} {
+				if !strings.Contains(run.stderr, want) {
+					t.Errorf("%s, %s: stderr = %q, want %q", shell, source, run.stderr, want)
+				}
+			}
 		}
 	}
 }

@@ -280,13 +280,15 @@ func defaults() *Config {
 				Boot:          15 * time.Minute,
 				Acquire:       5 * time.Minute,
 				MaxVMLifetime: 25 * time.Hour,
+				HostDirs:      10 * time.Second,
 			},
 		},
 	}
 }
 
-// applyProfileDefaults gives every profile the transport that the design selects and the agent of
-// the defaults, unless the profile states its own.
+// applyProfileDefaults gives every profile the transport that the design selects, and the agent
+// and the wait for the host directories of the defaults, unless the profile states its own. The
+// specification of a VM reads the agent and the wait from its profile.
 func (c *Config) applyProfileDefaults() {
 	c.Defaults.Agent = c.Defaults.Agent.WithDefaults(profile.DefaultAgent)
 
@@ -295,6 +297,9 @@ func (c *Config) applyProfileDefaults() {
 			c.Profiles[i].StartupTransport = profile.TransportGuestAgent
 		}
 		c.Profiles[i].Agent = c.Profiles[i].Agent.WithDefaults(c.Defaults.Agent)
+		if c.Profiles[i].Timeouts.HostDirs == 0 {
+			c.Profiles[i].Timeouts.HostDirs = c.Defaults.Timeouts.HostDirs
+		}
 	}
 }
 
@@ -511,6 +516,7 @@ func (c *Config) validateProfiles() []error {
 		}
 
 		problems = append(problems, c.validateProfileTimeouts(p))
+		problems = append(problems, c.validateHostDirsWait(p))
 
 		// The headers of the agent travel with each export, as a token travels with each request.
 		if p.OTel.Enabled && p.OTel.Endpoint != "" {
@@ -556,6 +562,33 @@ func (c *Config) validateProfileTimeouts(p profile.Profile) error {
 		"profile %q: unplaced, boot, and acquire add to %s, and with the margin of one minute "+
 			"that a token keeps, that is longer than buildkite.jobTokenLifetime (%s)",
 		p.Name, sum, c.Buildkite.JobTokenLifetime)
+}
+
+// validateHostDirsWait keeps the wait of the startup script for the host directories of a profile
+// inside the acquire timeout, which also bounds it. The VM gets the wait as a whole number of
+// seconds, and a wait under 1 s would fail every VM whose mounts appear a moment after the script
+// starts. A profile without host directories ignores the wait.
+func (c *Config) validateHostDirsWait(p profile.Profile) error {
+	if len(p.HostDirs) == 0 {
+		return nil
+	}
+
+	timeouts := p.EffectiveTimeouts(c.Defaults.Timeouts)
+	wait := timeouts.HostDirs
+
+	switch {
+	case wait < time.Second:
+		return fmt.Errorf("profile %q: timeouts.hostDirs is %s, and it must be at least 1 s", p.Name,
+			wait)
+	case wait%time.Second != 0:
+		return fmt.Errorf("profile %q: timeouts.hostDirs is %s, and it must be whole seconds", p.Name,
+			wait)
+	case wait >= timeouts.Acquire:
+		return fmt.Errorf("profile %q: timeouts.hostDirs is %s, and it must be shorter than "+
+			"timeouts.acquire (%s), because the wait runs inside it", p.Name, wait, timeouts.Acquire)
+	}
+
+	return nil
 }
 
 func (c *Config) validateSecrets(environment Environment) []error {

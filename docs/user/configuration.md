@@ -103,6 +103,7 @@ The values that a profile takes when it sets none of its own.
 | `defaults.timeouts.boot` | duration | `15m` | How long the image pull, the clone, and the start of the VM can take. After this, the job fails and the VM is deleted. |
 | `defaults.timeouts.acquire` | duration | `5m` | How long the boot of macOS and the start of the agent can take, until the agent takes the job. After this, the job fails with the last lines of the startup script. |
 | `defaults.timeouts.maxVMLifetime` | duration | `25h` | The longest that any VM lives, whatever the state of its job. A job that runs longer loses its VM. |
+| `defaults.timeouts.hostDirs` | duration | `10s` | How long the startup script waits in total for the hostDirs of a profile to appear in the VM before it stops without an agent. For a profile with hostDirs, a whole number of seconds, at least 1 s, and shorter than acquire. A profile without hostDirs ignores it. |
 | `defaults.agent` | object |  | Where the agent of each VM comes from, for each profile that does not say. |
 | `defaults.agent.source` | string | `download` | download: the VM downloads the archive at url, checks it against sha256, and runs its agent. image: the VM runs the agent of the image, which must be v4. |
 | `defaults.agent.url` | string | `https://github.com/buildkite/agent/releases/download/v4.12.0/buildkite-agent-darwin-arm64-4.12.0.tar.gz` | The https URL of a buildkite-agent release archive for macOS on arm64. Set it with sha256. |
@@ -132,6 +133,7 @@ is required.
 | `profiles[].timeouts.boot` | duration | `defaults.timeouts.boot` | How long the image pull, the clone, and the start of the VM can take. After this, the job fails and the VM is deleted. |
 | `profiles[].timeouts.acquire` | duration | `defaults.timeouts.acquire` | How long the boot of macOS and the start of the agent can take, until the agent takes the job. After this, the job fails with the last lines of the startup script. |
 | `profiles[].timeouts.maxVMLifetime` | duration | `defaults.timeouts.maxVMLifetime` | The longest that any VM lives, whatever the state of its job. A job that runs longer loses its VM. |
+| `profiles[].timeouts.hostDirs` | duration | `defaults.timeouts.hostDirs` | How long the startup script waits in total for the hostDirs of a profile to appear in the VM before it stops without an agent. For a profile with hostDirs, a whole number of seconds, at least 1 s, and shorter than acquire. A profile without hostDirs ignores it. |
 | `profiles[].otel` | object |  | The telemetry of the agent in each VM. |
 | `profiles[].otel.enabled` | boolean | `false` | Turns on the OpenTelemetry tracing of the agent in each VM. The spans of the agent then join the trace of the job. |
 | `profiles[].otel.endpoint` | string |  | The OTLP endpoint that the agent sends to. It must use https, except on a loopback address. It must not hold a user name or a password. Empty means the default of the agent. |
@@ -140,6 +142,12 @@ is required.
 | `profiles[].agent.source` | string | `defaults.agent.source` | download: the VM downloads the archive at url, checks it against sha256, and runs its agent. image: the VM runs the agent of the image, which must be v4. |
 | `profiles[].agent.url` | string | `defaults.agent.url` | The https URL of a buildkite-agent release archive for macOS on arm64. Set it with sha256. |
 | `profiles[].agent.sha256` | string | `defaults.agent.sha256` | The SHA-256 of the archive at url: 64 lower-case hexadecimal characters, in quotes. Set it with url. |
+| `profiles[].hostDirs` | list of objects |  | Directories of the Mac host that each VM mounts read-only, at most 8. Every pipeline on the queue can read their files, so the controller warns at start. Orchard refuses each VM of the profile until it runs with host directories allowed and a read-only policy for each path. |
+| `profiles[].hostDirs[].name` | string |  | The name of the mount: lower-case letters, digits, and dashes, and unique in the profile. The guest mounts the directory at /Volumes/My Shared Files/NAME. Required. |
+| `profiles[].hostDirs[].path` | string |  | The directory on each Mac host that the workerLabels of the profile select: an absolute path that is already clean, with no .., no colon, and no control character, and not / or a URL. The fleet operator provides it on each host, and Orchard must allow it with a read-only policy. Required. |
+| `profiles[].checkout` | object |  | The hostDirs entries whose files authenticate the Git checkout. A field that is empty sets nothing. |
+| `profiles[].checkout.sshFrom` | string |  | The name of a hostDirs entry of the profile whose SSH files the startup script copies into ~/.ssh. Not yet supported: the controller refuses a value. |
+| `profiles[].checkout.gitCredentialsFrom` | string |  | The name of a hostDirs entry of the profile whose .git-credentials file a read-only credential helper reads. Not yet supported: the controller refuses a value. |
 
 ## Environment variables
 
@@ -163,6 +171,27 @@ first. It does not start until each one is fixed. Besides the limits in the tabl
 * a profile whose `unplaced`, `boot`, and `acquire` timeouts and one minute add up to more
   than `buildkite.jobTokenLifetime`;
 * `vmCredentials` that do not agree with `startupTransport`;
-* half of an `agent` pair: `url` without `sha256`, or the reverse.
+* half of an `agent` pair: `url` without `sha256`, or the reverse;
+* a `hostDirs` entry with a field other than `name` and `path`, such as `ro`: every mount is
+  read-only, and no key makes one writable;
+* for a profile with `hostDirs`, a `timeouts.hostDirs` that is under 1 s, not whole seconds, or
+  not shorter than `timeouts.acquire`, after each takes its default;
+* a `checkout.sshFrom` or `checkout.gitCredentialsFrom` that is not empty: this release does not
+  support them yet. `checkout: {}` sets nothing.
 
-It warns, and starts, when an image has no digest, or a profile has `softnetAllow` entries.
+It warns, and starts, when an image has no digest, or a profile has `softnetAllow` or `hostDirs`
+entries.
+
+## Host directories
+
+A profile with `hostDirs` mounts each directory read-only in each of its VMs, at
+`/Volumes/My Shared Files/<name>`. The startup script waits up to `timeouts.hostDirs` in total for
+the mounts, and stops before the agent starts when one does not appear. Every pipeline on the
+queue, whoever wrote it, can read the files, so do not mount a file that a build of the queue must
+not read.
+
+Orchard refuses a VM with host directories unless its controller runs with
+`--insecure-allow-host-dirs`, and each path has a read-only entry in its `hostDirPolicies`. This
+project does not set up that Orchard side yet. Without it, Orchard refuses every VM of a profile
+with `hostDirs`, and its jobs stay in the queue. Each directory must also exist on each Mac host
+that the `workerLabels` of the profile select.

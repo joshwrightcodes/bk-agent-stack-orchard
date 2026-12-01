@@ -5,8 +5,9 @@
 // out of the name of a machine that this controller created.
 //
 // The specification is where the isolation of an untrusted build becomes concrete: one job for
-// each machine, Softnet on, no host directory, and no credential except the token of that job.
-// The tests of this package are the guard for those properties.
+// each machine, Softnet on, only the host directories of its profile and each of them read-only,
+// and no credential except the token of that job. The tests of this package are the guard for
+// those properties.
 package vmspec
 
 import (
@@ -14,7 +15,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/joshwrightcodes/bk-agent-stack-orchard/internal/job"
 	"github.com/joshwrightcodes/bk-agent-stack-orchard/internal/orchard"
@@ -154,6 +157,10 @@ func Build(r Request) (orchard.VM, error) {
 		// One machine serves one job. Orchard must never start it again for another.
 		RestartPolicy: "Never",
 
+		// Each mount of the profile is read-only, whatever else holds: the configuration has no
+		// field that makes one writable, and Orchard refuses a writable one too (ADR-0021).
+		HostDirs: hostDirs(r.Profile.HostDirs),
+
 		// Labels are placement constraints, so they carry the worker constraints and nothing
 		// else. The name, not a label, says which controller owns the machine.
 		Labels: r.Profile.WorkerLabels,
@@ -179,6 +186,25 @@ func Build(r Request) (orchard.VM, error) {
 	return vm, nil
 }
 
+// hostDirs gives the read-only mounts of the host directories of a profile, in its order, and
+// nothing for a profile without them.
+func hostDirs(dirs []profile.HostDir) []orchard.HostDir {
+	if len(dirs) == 0 {
+		return nil
+	}
+
+	mounts := make([]orchard.HostDir, len(dirs))
+	for i, dir := range dirs {
+		mounts[i] = orchard.HostDir{Name: dir.Name, Path: dir.Path, ReadOnly: true}
+	}
+
+	return mounts
+}
+
+// MountRoot is where a macOS guest of Tart, macOS 13 or later, mounts each host directory, under
+// its name.
+const MountRoot = "/Volumes/My Shared Files"
+
 // ImageTagsPath is the file of agent tags that an image MAY hold: one key=value on each line, for
 // example the versions of macOS and of Xcode that the image was built with.
 const ImageTagsPath = "/usr/local/etc/bk-agent-stack-orchard/agent-tags"
@@ -202,6 +228,12 @@ const ImageTagsPath = "/usr/local/etc/bk-agent-stack-orchard/agent-tags"
 //     (v4.10.2, read 2026-11-17) sets its own helper with git config --global and no
 //     --replace-all, which git refuses while two exist. The machine then has the helper of the
 //     system, as an image without the manager has, and the agent adds its own;
+//   - waits for the host directories of the profile under MountRoot, for BKASO_HOST_DIRS_WAIT
+//     seconds in total, and says how long each took. A mount that does not appear in time ends
+//     the script before any agent starts, with a line that names the mount. The names come one on
+//     each line, and a loop over a here-document reads them: zsh does not split a variable that
+//     has no quotes, and a loop in a pipe would run in a subshell, where exit would not end the
+//     script;
 //   - finds the agent: it downloads the archive of the profile and checks its SHA-256, or it
 //     checks that the agent of the image is v4. A failure here ends the script before any agent
 //     starts, with a line that names the step, and Orchard then fails the machine.
@@ -238,6 +270,31 @@ export BUILDKITE_AGENT_TAGS="$tags"
 helpers=$(git config --global --get-all credential.helper 2>/dev/null | awk 'END { print NR }')
 if [ "$helpers" -gt 1 ] && git config --global --unset-all credential.helper; then
 	echo "removed the $helpers credential.helper lines of the global git configuration, because buildkite-agent cannot replace more than one" >&2
+fi
+if [ -n "${BKASO_HOST_DIRS:-}" ]; then
+	mount_root='` + MountRoot + `'
+	case ${BKASO_HOST_DIRS_WAIT:-} in
+	"" | *[!0-9]*)
+		echo "the wait for the host directories is \"${BKASO_HOST_DIRS_WAIT:-}\", which is not a number of seconds" >&2
+		exit 1
+		;;
+	esac
+	waited=0
+	while IFS= read -r mount; do
+		[ -n "$mount" ] || continue
+		started=$waited
+		while [ ! -d "$mount_root/$mount" ]; do
+			if [ "$waited" -ge "$BKASO_HOST_DIRS_WAIT" ]; then
+				echo "the host directory $mount did not appear at $mount_root/$mount within $BKASO_HOST_DIRS_WAIT s, so no agent starts: check that its directory exists on this host" >&2
+				exit 1
+			fi
+			sleep 1
+			waited=$((waited + 1))
+		done
+		echo "the host directory $mount is mounted after $((waited - started)) s" >&2
+	done <<EOF
+$BKASO_HOST_DIRS
+EOF
 fi
 `
 
@@ -334,6 +391,16 @@ func (r Request) environment(name string) map[string]string {
 		env["BKASO_AGENT_SHA256"] = r.Profile.Agent.SHA256
 	}
 
+	// The names of the mounts are values here, never shell text.
+	if len(r.Profile.HostDirs) > 0 {
+		names := make([]string, len(r.Profile.HostDirs))
+		for i, dir := range r.Profile.HostDirs {
+			names[i] = dir.Name
+		}
+		env["BKASO_HOST_DIRS"] = strings.Join(names, "\n")
+		env["BKASO_HOST_DIRS_WAIT"] = strconv.FormatInt(int64(r.Profile.Timeouts.HostDirs/time.Second), 10)
+	}
+
 	if !r.Profile.OTel.Enabled {
 		return env
 	}
@@ -380,6 +447,7 @@ func (r Request) validate() error {
 	}
 
 	problems = append(problems, r.Profile.Agent.Validate()...)
+	problems = append(problems, r.validateHostDirs()...)
 
 	// Orchard uses admin/admin when a specification names no credentials, so a machine with the
 	// SSH transport and no credentials would accept the well-known password.
@@ -393,4 +461,29 @@ func (r Request) validate() error {
 	}
 
 	return errors.Join(problems...)
+}
+
+// validateHostDirs checks the mounts again, as the tags are checked again. The configuration
+// resolves the wait and checks it, but a wait under 1 s would fail each machine before its mounts
+// appear, and the script counts whole seconds.
+func (r Request) validateHostDirs() []error {
+	var problems []error
+
+	for _, dir := range r.Profile.HostDirs {
+		problems = append(problems, dir.Validate()...)
+	}
+
+	wait := r.Profile.Timeouts.HostDirs
+	if len(r.Profile.HostDirs) > 0 && (wait < time.Second || wait%time.Second != 0) {
+		problems = append(problems, fmt.Errorf(
+			"the wait for the host directories is %s, and it must be whole seconds, at least 1 s", wait))
+	}
+
+	// The script does not set up the checkout from a mount yet, so a machine would ignore it.
+	if r.Profile.Checkout != (profile.Checkout{}) {
+		problems = append(problems, errors.New("checkout is not yet supported: the startup script "+
+			"cannot set up the checkout from a mount"))
+	}
+
+	return problems
 }

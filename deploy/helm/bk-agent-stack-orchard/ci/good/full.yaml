@@ -30,6 +30,7 @@ config:
       boot: 15m
       acquire: 5m
       maxVMLifetime: 25h
+      hostDirs: 10s
     agent:
       source: download
       url: https://mirror.example.com/buildkite-agent-darwin-arm64-4.9.0.tar.gz
@@ -43,8 +44,12 @@ config:
       diskSizeGB: 150
       workerLabels: {pool: a}
       softnetAllow: ["10.20.30.40/32", "192.168.128.0/17"]
-      timeouts: {boot: "0", acquire: 4m}
+      timeouts: {boot: "0", acquire: 4m, hostDirs: 20s}
       otel: {enabled: true, headersEnv: VM_OTEL_HEADERS}
+      hostDirs:
+        - {name: fleet-config, path: /opt/bkaso/fleet-config}
+        - {name: plugin-tools, path: /opt/bkaso/plugin tools}
+      checkout: {}
     - name: ssh-profile
       match: {xcode: "26"}
       image: ghcr.io/acme/y@sha256:0000000000000000000000000000000000000000000000000000000000000000

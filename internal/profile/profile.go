@@ -69,6 +69,13 @@ type Timeouts struct {
 	// The longest that any VM lives, whatever the state of its job. A job that runs longer loses
 	// its VM.
 	MaxVMLifetime time.Duration `yaml:"maxVMLifetime,omitempty"`
+
+	// How long the startup script waits in total for the hostDirs of a profile to appear in the
+	// VM before it stops without an agent. For a profile with hostDirs, a whole number of seconds,
+	// at least 1 s, and shorter than acquire. A profile without hostDirs ignores it.
+	//
+	// The wait runs inside the acquire timeout, so StartSum leaves it out.
+	HostDirs time.Duration `yaml:"hostDirs,omitempty"`
 }
 
 // StartSum is the time that a healthy virtual machine may take before its agent acquires the
@@ -154,6 +161,16 @@ type Profile struct {
 	// Where the agent of each VM comes from. A value that is unset takes the value of
 	// defaults.agent.
 	Agent Agent `yaml:"agent,omitempty"`
+
+	// Directories of the Mac host that each VM mounts read-only, at most 8. Every pipeline on
+	// the queue can read their files, so the controller warns at start. Orchard refuses each VM
+	// of the profile until it runs with host directories allowed and a read-only policy for each
+	// path.
+	HostDirs []HostDir `yaml:"hostDirs,omitempty"`
+
+	// The hostDirs entries whose files authenticate the Git checkout. A field that is empty sets
+	// nothing.
+	Checkout Checkout `yaml:"checkout,omitempty"`
 }
 
 // Validate reports every rule that this profile breaks.
@@ -169,6 +186,7 @@ func (p Profile) Validate() error {
 	problems = append(problems, p.validateTransport()...)
 	problems = append(problems, p.validateVMVariables()...)
 	problems = append(problems, p.validateSoftnetAllow()...)
+	problems = append(problems, p.validateHostDirs()...)
 
 	// The configuration gives every profile its agent source before it validates the profile.
 	if p.Agent.Source != "" {
@@ -439,6 +457,10 @@ func (p Profile) Warnings() []string {
 		}
 	}
 
+	if warning := p.hostDirWarning(); warning != "" {
+		warnings = append(warnings, warning)
+	}
+
 	return warnings
 }
 
@@ -457,6 +479,9 @@ func (p Profile) EffectiveTimeouts(defaults Timeouts) Timeouts {
 	}
 	if effective.MaxVMLifetime == 0 {
 		effective.MaxVMLifetime = defaults.MaxVMLifetime
+	}
+	if effective.HostDirs == 0 {
+		effective.HostDirs = defaults.HostDirs
 	}
 
 	return effective

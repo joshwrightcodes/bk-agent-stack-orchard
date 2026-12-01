@@ -1,0 +1,13 @@
+# A checkout field, which the controller does not support yet.
+# Applied after ci/values.yaml. helm lint MUST fail.
+config:
+  profiles:
+    - name: xcode-27
+      match: {xcode: "27"}
+      image: ghcr.io/acme/x@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      cpu: 8
+      memoryMiB: 28672
+      diskSizeGB: 150
+      hostDirs:
+        - {name: git-auth, path: /opt/bkaso/git-auth}
+      checkout: {sshFrom: git-auth}

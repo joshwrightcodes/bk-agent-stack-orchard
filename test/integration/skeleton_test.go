@@ -34,6 +34,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -231,18 +232,32 @@ func startOrchard(t *testing.T, binary string) {
 func startOrchardWith(t *testing.T, binary string, count int) {
 	t.Helper()
 
+	runOrchard(t, binary, count, filepath.Join(t.TempDir(), "data"))
+}
+
+// runOrchard runs `orchard dev` in synthetic mode with some workers, each with the resources
+// above, its data in a directory, and the extra flags. It gives a function that stops Orchard
+// before the test ends, so that a test can start it again on the same data, and the end of the
+// test stops it otherwise.
+func runOrchard(t *testing.T, binary string, count int, data string, flags ...string) func() {
+	t.Helper()
+
 	if answered(orchardURL + "/v1/workers") {
 		t.Fatalf("something already answers at %s; stop it before this test runs", orchardURL)
 	}
 
 	home := t.TempDir()
 	log := filepath.Join(t.TempDir(), "orchard.log")
+	ctx, cancel := context.WithCancel(t.Context())
+
+	args := []string{
+		"dev", "--synthetic", "--workers", strconv.Itoa(count), "--data-dir", data,
+		"--resources", resources,
+	}
 
 	//nolint:gosec // G204: the binary is the Orchard that mise pins, or the one that
-	// ORCHARD_BIN names, and every argument is a constant or a temp dir of this test.
-	command := exec.CommandContext(t.Context(), binary, "dev", "--synthetic", "--workers",
-		strconv.Itoa(count),
-		"--data-dir", filepath.Join(home, "data"), "--resources", resources)
+	// ORCHARD_BIN names, and every argument is a constant, a flag of this test, or a temp dir.
+	command := exec.CommandContext(ctx, binary, append(args, flags...)...)
 	graceful(command)
 
 	// `orchard dev` writes a context into the Orchard configuration of the user. A test that ran
@@ -251,10 +266,20 @@ func startOrchardWith(t *testing.T, binary string, count int) {
 	command.Stdout, command.Stderr = output(t, log), output(t, log)
 
 	if err := command.Start(); err != nil {
+		cancel()
 		t.Fatalf("starting orchard dev: %v", err)
 	}
 
-	t.Cleanup(func() { stop(t, command, "orchard dev", log) })
+	var once sync.Once
+
+	halt := func() {
+		once.Do(func() {
+			cancel()
+			stop(t, command, "orchard dev", log)
+		})
+	}
+
+	t.Cleanup(halt)
 
 	var workers []struct {
 		Name    string `json:"name"`
@@ -276,6 +301,8 @@ func startOrchardWith(t *testing.T, binary string, count int) {
 			"machine only on an arm64 worker with the runtime tart, which a synthetic worker has "+
 			"only on an arm64 macOS host", workers[0].Arch, workers[0].Runtime)
 	}
+
+	return halt
 }
 
 // writeConfig writes the configuration of the controller under test.

@@ -31,7 +31,9 @@ const (
 )
 
 // sources are the files that declare the types of the configuration file.
-var sources = []string{"config.go", "../profile/profile.go", "../profile/agent.go"}
+var sources = []string{
+	"config.go", "../profile/profile.go", "../profile/agent.go", "../profile/hostdir.go",
+}
 
 // The defaults that a profile field takes from elsewhere, and not from its own zero value.
 var inherited = map[string]string{
@@ -41,6 +43,7 @@ var inherited = map[string]string{
 	"profiles[].timeouts.boot":          "`defaults.timeouts.boot`",
 	"profiles[].timeouts.acquire":       "`defaults.timeouts.acquire`",
 	"profiles[].timeouts.maxVMLifetime": "`defaults.timeouts.maxVMLifetime`",
+	"profiles[].timeouts.hostDirs":      "`defaults.timeouts.hostDirs`",
 	"profiles[].agent.source":           "`defaults.agent.source`",
 	"profiles[].agent.url":              "`defaults.agent.url`",
 	"profiles[].agent.sha256":           "`defaults.agent.sha256`",

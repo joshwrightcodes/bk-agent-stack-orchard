@@ -48,6 +48,10 @@ The schema mirrors the rules of the controller that JSON Schema can express:
 * `controllerID` has 23 characters or fewer, and it starts and ends with a letter or a digit.
 * `agent.source` is `download` or `image`, `agent.url` is an `https` URL, and `agent.sha256` is 64
   lower-case hexadecimal characters, in `defaults` and in each profile.
+* A profile has at most 8 `hostDirs` entries. Each has a `name` with only lower-case letters,
+  digits, and dashes, and a `path` that starts with `/` and has no colon, no `..`, and no control
+  character. An entry has no other key, so no key makes a mount writable.
+* Each `checkout` field is empty, because the controller does not support them yet.
 
 The schema is a first check. It is not the authority. The controller checks its configuration
 again when it starts, and it refuses a value that the schema cannot express. For example:
@@ -64,7 +68,11 @@ again when it starts, and it refuses a value that the schema cannot express. For
   `192.168.99.255`, where Softnet puts the network of each VM and an address of the host;
 * an `agent.url` without its `agent.sha256`, or the reverse;
 * a `vmCredentials` block that does not agree with `startupTransport`;
-* a variable that holds no value in the Secret.
+* a variable that holds no value in the Secret;
+* a `hostDirs` path that is not clean, such as `/opt/x/`, or a `name` that appears twice in a
+  profile;
+* a `timeouts.hostDirs` of a profile with `hostDirs` that is under 1 s, not a whole number of
+  seconds, or not shorter than `acquire`.
 
 A value that passes the schema can therefore still stop the controller. When it does, read the log
 of the pod.

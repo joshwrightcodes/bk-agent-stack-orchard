@@ -216,7 +216,8 @@
         "unplaced": {"$ref": "#/definitions/timeoutDuration"},
         "boot": {"$ref": "#/definitions/timeoutDuration"},
         "acquire": {"$ref": "#/definitions/timeoutDuration"},
-        "maxVMLifetime": {"$ref": "#/definitions/timeoutDuration"}
+        "maxVMLifetime": {"$ref": "#/definitions/timeoutDuration"},
+        "hostDirs": {"$ref": "#/definitions/timeoutDuration"}
       }
     },
     "profile": {
@@ -263,6 +264,34 @@
             "enabled": {"type": "boolean"},
             "endpoint": {"type": "string"},
             "headersEnv": {"description": "Empty or the name of a variable that starts with VM_.", "type": "string", "pattern": "^(VM_.*)?$"}
+          }
+        },
+        "hostDirs": {
+          "description": "Directories of the Mac host that each VM mounts read-only. No key makes a mount writable. The controller also refuses a path that is not clean, and a name that appears twice.",
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "path"],
+            "properties": {
+              "name": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+              "path": {
+                "description": "An absolute local path, with no colon, no .., and no control character, and not /.",
+                "type": "string",
+                "pattern": "^/[^:\\x00-\\x1f\\x7f]+$",
+                "not": {"pattern": "\\.\\."}
+              }
+            }
+          }
+        },
+        "checkout": {
+          "description": "Not yet supported: the controller refuses each field that is not empty.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sshFrom": {"type": "string", "maxLength": 0},
+            "gitCredentialsFrom": {"type": "string", "maxLength": 0}
           }
         }
       }

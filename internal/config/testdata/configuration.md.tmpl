@@ -60,6 +60,27 @@ first. It does not start until each one is fixed. Besides the limits in the tabl
 * a profile whose `unplaced`, `boot`, and `acquire` timeouts and one minute add up to more
   than `buildkite.jobTokenLifetime`;
 * `vmCredentials` that do not agree with `startupTransport`;
-* half of an `agent` pair: `url` without `sha256`, or the reverse.
+* half of an `agent` pair: `url` without `sha256`, or the reverse;
+* a `hostDirs` entry with a field other than `name` and `path`, such as `ro`: every mount is
+  read-only, and no key makes one writable;
+* for a profile with `hostDirs`, a `timeouts.hostDirs` that is under 1 s, not whole seconds, or
+  not shorter than `timeouts.acquire`, after each takes its default;
+* a `checkout.sshFrom` or `checkout.gitCredentialsFrom` that is not empty: this release does not
+  support them yet. `checkout: {}` sets nothing.
 
-It warns, and starts, when an image has no digest, or a profile has `softnetAllow` entries.
+It warns, and starts, when an image has no digest, or a profile has `softnetAllow` or `hostDirs`
+entries.
+
+## Host directories
+
+A profile with `hostDirs` mounts each directory read-only in each of its VMs, at
+`/Volumes/My Shared Files/<name>`. The startup script waits up to `timeouts.hostDirs` in total for
+the mounts, and stops before the agent starts when one does not appear. Every pipeline on the
+queue, whoever wrote it, can read the files, so do not mount a file that a build of the queue must
+not read.
+
+Orchard refuses a VM with host directories unless its controller runs with
+`--insecure-allow-host-dirs`, and each path has a read-only entry in its `hostDirPolicies`. This
+project does not set up that Orchard side yet. Without it, Orchard refuses every VM of a profile
+with `hostDirs`, and its jobs stay in the queue. Each directory must also exist on each Mac host
+that the `workerLabels` of the profile select.

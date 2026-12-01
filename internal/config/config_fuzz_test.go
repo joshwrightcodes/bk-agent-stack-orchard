@@ -20,6 +20,8 @@ func FuzzLoadGivesAnErrorOrAValidConfiguration(f *testing.F) {
 	f.Add("")
 	// The YAML library panicked on a tag on a mapping where the configuration has a list.
 	f.Add("profiles: !\n  name: a\n")
+	f.Add(withHostDirs("    checkout: {}\n"))
+	f.Add(withHostDirs("      - {name: x, path: \"/opt/a\\x01\"}\n    timeouts: {hostDirs: 1s}\n"))
 
 	f.Fuzz(func(t *testing.T, body string) {
 		cfg, err := config.Load(write(t, body), secrets())
