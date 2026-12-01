@@ -86,7 +86,7 @@ take it.
 | [ADR-0001](0001-provision-macos-job-vms-with-a-custom-stack-controller.md) | Provision macOS job VMs with a custom Buildkite stack controller | accepted |
 | [ADR-0002](0002-check-capacity-before-reserving-jobs.md) | Check free capacity before the controller reserves a job | accepted |
 | [ADR-0003](0003-start-job-vms-on-demand.md) | Start job VMs on demand, without a pool of idle VMs | accepted |
-| [ADR-0004](0004-treat-all-builds-as-untrusted.md) | Treat all builds as untrusted and isolate each job VM | accepted |
+| [ADR-0004](0004-treat-all-builds-as-untrusted.md) | Treat all builds as untrusted and isolate each job VM | accepted ([ADR-0021](0021-mount-operator-files-read-only-in-job-vms.md) and [ADR-0022](0022-authenticate-the-checkout-with-files-of-a-read-only-mount.md) replace the host directory rule and the rule on long-lived credentials) |
 | [ADR-0005](0005-run-and-schedule-vms-with-tart-and-orchard.md) | Run and schedule the job VMs with Tart and Orchard | accepted |
 | [ADR-0006](0006-route-jobs-to-vm-profiles-by-agent-tags.md) | Route jobs to VM profiles by their agent tags | accepted ([ADR-0016](0016-skip-a-job-that-matches-no-profile.md) replaces the "fails immediately" sentence) |
 | [ADR-0007](0007-use-a-dedicated-queue-for-the-macos-fleet.md) | Use a dedicated queue for the macOS fleet | accepted ([ADR-0016](0016-skip-a-job-that-matches-no-profile.md) replaces the rule that only VMs of this fleet serve the queue) |
@@ -103,3 +103,5 @@ take it.
 | 0018 | Reserved. The number stays free for a later decision, and no ADR has it. | reserved |
 | [ADR-0019](0019-sweep-the-queue-behind-a-long-head.md) | Sweep the queue behind a long head | accepted |
 | [ADR-0020](0020-leave-the-job-vm-images-to-the-operator.md) | Leave the job VM images to the operator | accepted |
+| [ADR-0021](0021-mount-operator-files-read-only-in-job-vms.md) | Mount operator files read-only in job VMs | accepted |
+| [ADR-0022](0022-authenticate-the-checkout-with-files-of-a-read-only-mount.md) | Authenticate the checkout with files of a read-only mount | accepted |
