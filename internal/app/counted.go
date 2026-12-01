@@ -17,10 +17,11 @@ import (
 // The values of error.type for a call that failed. The conventions give _OTHER for a failure that
 // has no name of its own.
 const (
-	errorUnauthorized = "unauthorized"
-	errorRateLimited  = "rate_limited"
-	errorTimeout      = "timeout"
-	errorOther        = "_OTHER"
+	errorUnauthorized   = "unauthorized"
+	errorRateLimited    = "rate_limited"
+	errorInvalidRequest = "invalid_request"
+	errorTimeout        = "timeout"
+	errorOther          = "_OTHER"
 )
 
 // cause gives the error.type of a call that failed, and reports whether the failure is one of the
@@ -39,6 +40,8 @@ func cause(err error) (string, bool) {
 		return errorUnauthorized, true
 	case errors.Is(err, buildkite.ErrRateLimited), errors.Is(err, orchard.ErrRateLimited):
 		return errorRateLimited, true
+	case errors.Is(err, orchard.ErrInvalidRequest):
+		return errorInvalidRequest, true
 	case errors.Is(err, context.DeadlineExceeded):
 		return errorTimeout, true
 	}

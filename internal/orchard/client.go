@@ -43,6 +43,10 @@ var (
 
 	// ErrRateLimited is a rate limit of Orchard (429) that outlived the tries of the retry policy.
 	ErrRateLimited = errors.New("orchard applied a rate limit")
+
+	// ErrInvalidRequest is a request that Orchard refused with 400, such as the create of a
+	// machine with a host directory that no policy of Orchard allows.
+	ErrInvalidRequest = errors.New("orchard refused the request")
 )
 
 // Status values of a machine inside Orchard. The Buildkite job state, not this status, decides
@@ -303,6 +307,8 @@ func (c *Client) statusError(response *http.Response) error {
 	switch {
 	case response.StatusCode == http.StatusUnauthorized, response.StatusCode == http.StatusForbidden:
 		return fmt.Errorf("%w: orchard answered %s: %s", ErrUnauthorized, response.Status, message)
+	case response.StatusCode == http.StatusBadRequest:
+		return fmt.Errorf("%w: orchard answered %s: %s", ErrInvalidRequest, response.Status, message)
 	case response.StatusCode == http.StatusTooManyRequests:
 		return retry.Again(
 			fmt.Errorf("%w: orchard answered %s: %s", ErrRateLimited, response.Status, message),

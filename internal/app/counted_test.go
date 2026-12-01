@@ -35,6 +35,7 @@ func TestTheCauseOfAFailedCall(t *testing.T) {
 		{fmt.Errorf("listing: %w", context.DeadlineExceeded), errorTimeout, true},
 		{fmt.Errorf("listing: %w", orchard.ErrUnauthorized), errorUnauthorized, true},
 		{retry.Again(fmt.Errorf("listing: %w", orchard.ErrRateLimited), 0), errorRateLimited, true},
+		{fmt.Errorf("creating: %w", orchard.ErrInvalidRequest), errorInvalidRequest, true},
 		{errors.New("orchard answered 503 Service Unavailable"), errorOther, true},
 	} {
 		got, counted := cause(c.err)

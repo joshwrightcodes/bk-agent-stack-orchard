@@ -620,3 +620,35 @@ func TestARefusedCredentialAndARateLimitHaveTheirOwnErrors(t *testing.T) {
 		}
 	}
 }
+
+// T-111. Orchard answers 400 to a create that it refuses, such as a host directory that no policy
+// allows, or one that is not read-only. The refusal has its own error, so that the count of failed
+// calls names it, and the client does not try the same request again.
+func TestARefusedRequestHasItsOwnErrorAndIsNotTriedAgain(t *testing.T) {
+	var (
+		mu    sync.Mutex
+		tries int
+	)
+
+	client, _ := server(t, func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		tries++
+		mu.Unlock()
+
+		w.WriteHeader(http.StatusBadRequest)
+		writeJSON(t, w, map[string]string{
+			"message": `host directory "fleet-config:/opt/bkaso/fleet-config:ro" is disallowed by policy`,
+		})
+	})
+
+	err := client.CreateVM(context.Background(), orchard.VM{Name: "bk-macos-prod-x"})
+	if !errors.Is(err, orchard.ErrInvalidRequest) || !strings.Contains(err.Error(), "disallowed by policy") {
+		t.Errorf("CreateVM() with 400 = %v, want ErrInvalidRequest with the message of Orchard", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if tries != 1 {
+		t.Errorf("the client sent the refused request %d times, want once", tries)
+	}
+}
