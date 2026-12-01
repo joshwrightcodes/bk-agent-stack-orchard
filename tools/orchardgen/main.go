@@ -70,6 +70,10 @@ var wanted = []struct {
 		"Event", "Event", "Event is one line that the startup script of a machine wrote.",
 		[]string{"Kind", "Payload", "Timestamp"},
 	},
+	{
+		"HostDir", "HostDir", "HostDir is one directory of the host that a machine mounts.",
+		[]string{"Name", "Path", "ReadOnly"},
+	},
 }
 
 const (

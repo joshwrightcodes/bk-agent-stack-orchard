@@ -62,8 +62,8 @@ func TestResolveGivesTheTypeThatThisProjectCanCarry(t *testing.T) {
 type Labels map[string]string
 type Resources map[string]uint64
 type VMStatus string
-type HostDir struct {
-	Name string `+"`json:\"name\"`"+`
+type HostDirPolicy struct {
+	PathPrefix string `+"`json:\"pathPrefix\"`"+`
 }
 `)
 
@@ -75,7 +75,7 @@ type HostDir struct {
 		"[]string":  "[]string",
 		"time.Time": "time.Time",
 		// A structure that this project does not read keeps its place and loses its content.
-		"HostDir": "json.RawMessage",
+		"HostDirPolicy": "json.RawMessage",
 		// A type that upstream declares nowhere is unknown, so it keeps its place too.
 		"Mystery": "json.RawMessage",
 	}

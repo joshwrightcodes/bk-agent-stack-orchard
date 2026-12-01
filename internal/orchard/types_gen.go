@@ -20,7 +20,6 @@
 package orchard
 
 import (
-	"encoding/json"
 	"time"
 )
 
@@ -36,7 +35,7 @@ type VM struct {
 	CreatedAt       time.Time         `json:"createdAt,omitempty"`
 	DiskSize        uint64            `json:"diskSize,omitempty"`
 	Headless        bool              `json:"headless,omitempty"`
-	HostDirs        json.RawMessage   `json:"hostDirs,omitempty"`
+	HostDirs        []HostDir         `json:"hostDirs,omitempty"`
 	Image           string            `json:"image,omitempty"`
 	ImagePullPolicy string            `json:"imagePullPolicy,omitempty"`
 	Labels          map[string]string `json:"labels,omitempty"`
@@ -95,4 +94,13 @@ type Event struct {
 	Kind      string `json:"kind,omitempty"`
 	Payload   string `json:"payload,omitempty"`
 	Timestamp int64  `json:"timestamp,omitempty"`
+}
+
+// HostDir is one directory of the host that a machine mounts.
+//
+// Orchard calls it HostDir.
+type HostDir struct {
+	Name     string `json:"name,omitempty"`
+	Path     string `json:"path,omitempty"`
+	ReadOnly bool   `json:"ro,omitempty"`
 }
