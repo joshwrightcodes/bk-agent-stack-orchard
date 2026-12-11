@@ -322,7 +322,7 @@ uv = { path = ".mise/locks/pypi-ansible-core/2.22.0", digest = "sha256:575ba392e
 version = "26.11.0"
 backend = "pypi:ansible-lint"
 specifiers = ["26.11.0"]
-uv = { path = ".mise/locks/pypi-ansible-lint/26.11.0~f7df9965", digest = "sha256:d1cbd59546a30021f4dc76b6c7c933f5aa1441bdba1ee3f99202b2c7f9986a56" }
+uv = { path = ".mise/locks/pypi-ansible-lint/26.11.0~f7df9965", digest = "sha256:eedea1ac4bb9e505952cd819d7032932ca66f890ed90aa1ed8dd315e68764c3a" }
 
 [tools."pypi:ansible-lint".options]
 with = '["ansible-core==2.22.0"]'
