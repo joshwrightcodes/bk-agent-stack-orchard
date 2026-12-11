@@ -5,7 +5,7 @@
 "tart list --source oci" names each cached image as <repository>@<digest> or <repository>:<tag>.
 An image pulled by digest is a directory, and an image pulled by tag is a link to the directory of
 its digest. "tart delete" removes the entry, and then removes each digest that nothing links to and
-that was not pulled by digest (VMStorageOCI.gc, Tart 2.41.1). The filter therefore never removes a
+that was not pulled by digest (VMStorageOCI.gc, Tart 2.43.0). The filter therefore never removes a
 link or a digest that a kept image can depend on.
 """
 
