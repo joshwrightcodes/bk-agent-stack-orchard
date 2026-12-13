@@ -790,6 +790,29 @@ func TestTheLauncherHoldsAJobUntilTheFleetShowsItsMachine(t *testing.T) {
 	}
 }
 
+// A snapshot newer than the launch that does not show the machine means the machine is gone, for
+// example because the reaper deleted a machine that failed. Admission reads Held before Launch
+// forgets the job, and a tick with the gate closed calls no Launch at all, so Held itself must not
+// count the room of that machine.
+func TestTheLauncherDoesNotHoldAJobWhoseMachineIsGone(t *testing.T) {
+	t.Parallel()
+
+	api, fleet := &stacks{}, &machines{}
+	started := build(t, api, fleet)
+
+	before := inventory.Snapshot{At: time.Now().Add(-time.Minute)}
+	if err := started.Launch(t.Context(), admission.Result{Admit: candidates(first)},
+		before); err != nil {
+		t.Fatalf("Launch() = %v, want no error", err)
+	}
+
+	gone := inventory.Snapshot{At: time.Now().Add(time.Minute)}
+
+	if held := started.Held(gone); len(held) != 0 {
+		t.Errorf("Held() = %v, want nothing once a later snapshot does not show the machine", held)
+	}
+}
+
 // A job that Buildkite gave no token has no machine, and its reservation is still this
 // process's own until it lapses.
 func TestTheLauncherHoldsAReservedJobWithNoMachine(t *testing.T) {

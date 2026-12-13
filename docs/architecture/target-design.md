@@ -642,8 +642,11 @@ Admission does these steps:
    and that this process does not hold. This process owns each job that it reserved, and each
    job whose VM it requested. This is also true when the Inventory does not show the VM yet. The
    Inventory sees a launch only at its next refresh. A failed poll keeps the last answer, and that
-   answer can still list the job. Sort them by Buildkite `priority` (highest first), then by
-   `scheduled_at` (oldest first).
+   answer can still list the job. The hold ends when Inventory data newer than the last act of
+   this process on the job does not show its VM. The VM is then gone, for example because the
+   Reaper deleted a failed VM. Admission applies this rule to its own data, so a tick that
+   starts no job still frees the room of that VM. Sort them by Buildkite `priority` (highest
+   first), then by `scheduled_at` (oldest first).
 2. **In-flight limit.** Stop when the number of owned VMs, plus the VMs that this process requested
    and the Inventory data does not show yet, plus admitted jobs, is equal to `maxInFlight`. The
    count includes every owned VM, also a VM in the `failed` status, until the Reaper deletes it. A

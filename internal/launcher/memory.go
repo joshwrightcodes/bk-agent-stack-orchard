@@ -180,10 +180,16 @@ func (m *memory) keep(fleet inventory.Snapshot) {
 	defer m.mu.Unlock()
 
 	for id, entry := range m.jobs {
-		if !owned[id] && fleet.At.After(entry.at) {
+		if gone(entry, owned[id], fleet) {
 			delete(m.jobs, id)
 		}
 	}
+}
+
+// gone reports whether a snapshot shows that the machine of a job is gone: the snapshot is newer
+// than the last act of this process on the job, and it does not show the machine.
+func gone(entry held, owned bool, fleet inventory.Snapshot) bool {
+	return !owned && fleet.At.After(entry.at)
 }
 
 // heldBeyond gives the jobs that this process holds and that a snapshot does not show a machine
@@ -192,7 +198,8 @@ func (m *memory) keep(fleet inventory.Snapshot) {
 //
 // A job is held while its reservation lasts, and while a machine that this process asked for has
 // not appeared in a snapshot. Either way the job is this process's own, and the inventory has not
-// caught up with it yet.
+// caught up with it yet. A job that keep would forget for this snapshot is not held, even before
+// keep runs: its machine is gone, and its room is free.
 func (m *memory) heldBeyond(fleet inventory.Snapshot, now time.Time) map[job.ID]string {
 	owned := make(map[job.ID]bool, len(fleet.Owned))
 	for _, machine := range fleet.Owned {
@@ -205,7 +212,7 @@ func (m *memory) heldBeyond(fleet inventory.Snapshot, now time.Time) map[job.ID]
 	beyond := map[job.ID]string{}
 
 	for id, entry := range m.jobs {
-		if owned[id] {
+		if owned[id] || gone(entry, false, fleet) {
 			continue
 		}
 
