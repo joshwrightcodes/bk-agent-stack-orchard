@@ -130,30 +130,56 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           # Context values reach the shell through the environment, never by interpolation.
-          APP_SLUG: ${{ steps.app.outputs.app-slug }}
           BRANCH: ${{ steps.bump.outputs.branch }}
           TITLE: ${{ steps.bump.outputs.title }}
           BODY: ${{ steps.bump.outputs.body }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # An open pull request with the same title already proposes this version. Pushing it
-          # again would only run its CI again.
+          # An open pull request with the same title and a signed commit already proposes this
+          # version. Pushing it again would only run its CI again.
           existing=$(gh pr list --repo "$REPOSITORY" --head "$BRANCH" --state open \
-            --json number,title --jq '.[0] // empty')
+            --json number,title,headRefOid --jq '.[0] // empty')
           if [ -n "$existing" ] && [ "$(jq -r .title <<<"$existing")" = "$TITLE" ]; then
-            echo "bump: $(jq -r .number <<<"$existing") already proposes this version"
-            exit 0
+            head=$(jq -r .headRefOid <<<"$existing")
+            if [ "$(gh api "repos/${REPOSITORY}/commits/${head}" \
+              --jq .commit.verification.verified)" = true ]; then
+              echo "bump: $(jq -r .number <<<"$existing") already proposes this version"
+              exit 0
+            fi
           fi
-          # The commit is the App's, so check-commits.py needs no sign-off, and AI_POLICY.md
-          # exempts the account from the disclosure.
-          id=$(gh api "users/${APP_SLUG}%5Bbot%5D" --jq .id)
-          git -c user.name="${APP_SLUG}[bot]" \
-            -c user.email="${id}+${APP_SLUG}[bot]@users.noreply.github.com" \
-            commit -a -q -m "$TITLE" -m "Made by scripts/bump-upstream.py in the upstream workflow."
+          # The App makes the commit through the API, which signs it, because main accepts only
+          # signed commits. The commit is the App's, so check-commits.py needs no sign-off, and
+          # AI_POLICY.md exempts the account from the disclosure.
+          entries='[]'
+          while IFS= read -r -d '' path; do
+            mode=$(git ls-files -s -- "$path" | cut -d' ' -f1)
+            if [ -e "$path" ]; then
+              entries=$(jq --arg path "$path" --arg mode "$mode" --rawfile content "$path" \
+                '. + [{path: $path, mode: $mode, type: "blob", content: $content}]' <<<"$entries")
+            else
+              entries=$(jq --arg path "$path" --arg mode "$mode" \
+                '. + [{path: $path, mode: $mode, type: "blob", sha: null}]' <<<"$entries")
+            fi
+          done < <(git diff --name-only -z HEAD)
+          tree=$(jq -n --arg base "$(git rev-parse 'HEAD^{tree}')" --argjson tree "$entries" \
+            '{base_tree: $base, tree: $tree}' |
+            gh api "repos/${REPOSITORY}/git/trees" --input - --jq .sha)
+          commit=$(jq -n --arg title "$TITLE" --arg tree "$tree" \
+            --arg parent "$(git rev-parse HEAD)" \
+            --arg note "Made by scripts/bump-upstream.py in the upstream workflow." \
+            '{message: ($title + "\n\n" + $note), tree: $tree, parents: [$parent]}' |
+            gh api "repos/${REPOSITORY}/git/commits" --input - \
+              --jq 'if .verification.verified then .sha
+                    else error("GitHub did not sign the commit: \(.verification.reason)") end')
           # The branch holds only this commit on main, so a newer version replaces it.
-          git push --force -q "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git" \
-            "HEAD:refs/heads/${BRANCH}"
+          if gh api "repos/${REPOSITORY}/git/ref/heads/${BRANCH}" --silent 2>/dev/null; then
+            gh api -X PATCH "repos/${REPOSITORY}/git/refs/heads/${BRANCH}" \
+              -f sha="$commit" -F force=true --silent
+          else
+            gh api -X POST "repos/${REPOSITORY}/git/refs" \
+              -f ref="refs/heads/${BRANCH}" -f sha="$commit" --silent
+          fi
           if [ -n "$existing" ]; then
             gh pr edit "$(jq -r .number <<<"$existing")" --repo "$REPOSITORY" \
               --title "$TITLE" --body-file "$BODY"
