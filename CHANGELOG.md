@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.2](https://github.com/joshwrightcodes/bk-agent-stack-orchard/compare/v0.2.1...v0.2.2) (2026-12-13)
+
+
+### Fixes
+
+* **admission:** stop counting the room of a deleted machine ([#270](https://github.com/joshwrightcodes/bk-agent-stack-orchard/issues/270)) ([911f2f0](https://github.com/joshwrightcodes/bk-agent-stack-orchard/commit/911f2f0f4c5b50fb21818701d605d813da7f5ee6))
+* **deps:** build with Go 1.27.5 for security fixes ([#268](https://github.com/joshwrightcodes/bk-agent-stack-orchard/issues/268)) ([7b7d5d1](https://github.com/joshwrightcodes/bk-agent-stack-orchard/commit/7b7d5d12ff28ab1c7d52aa1e2f30eca04cb71678))
+* **deps:** refresh the ansible-lint lock to patch filelock ([#267](https://github.com/joshwrightcodes/bk-agent-stack-orchard/issues/267)) ([cefa78d](https://github.com/joshwrightcodes/bk-agent-stack-orchard/commit/cefa78d9fa491030431ba329bb0db261b42a4773))
+* **deps:** update the Buildkite agent to 4.19.0 ([#273](https://github.com/joshwrightcodes/bk-agent-stack-orchard/issues/273)) ([0326613](https://github.com/joshwrightcodes/bk-agent-stack-orchard/commit/032661339f77b949a08c610d42559adede4c724c))
+* **hosts:** move to Tart 2.43.0 ([#265](https://github.com/joshwrightcodes/bk-agent-stack-orchard/issues/265)) ([fc4e798](https://github.com/joshwrightcodes/bk-agent-stack-orchard/commit/fc4e79839f3e65e6e1f41119353d365cc7f3681d))
+
 ## [0.2.1](https://github.com/joshwrightcodes/bk-agent-stack-orchard/compare/v0.2.0...v0.2.1) (2026-11-29)
 
 
