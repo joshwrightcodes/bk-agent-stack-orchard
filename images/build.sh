@@ -70,8 +70,8 @@ AGENT_VERSION="4.12.0"
 AGENT_SHA256="1849bde577e0b4df4c149e274773657c5000b076ae90db216ec14922671fcb17"
 
 # The Tart guest agent, and the SHA-256 that its release publishes. The vanilla image has none.
-GUEST_AGENT_VERSION="0.15.0"
-GUEST_AGENT_SHA256="eb47f402f18e742a8ea96344115ca776179f9c4c67494bc0c46a10a68db280b7"
+GUEST_AGENT_VERSION="0.16.0"
+GUEST_AGENT_SHA256="eba1075696c9ef92fd9da6a7d66e2fcaf999f12ea313d83630dea994cfbc459d"
 
 # Xcode, from the archive that the owner downloads with an Apple ID: Apple gives it to no one else,
 # so a build never signs in to Apple (ADR-0012). The SHA-256 is that of the archive the owner first
