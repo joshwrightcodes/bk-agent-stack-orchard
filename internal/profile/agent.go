@@ -40,8 +40,8 @@ type Agent struct {
 // the same release, and a test keeps the two equal.
 var DefaultAgent = Agent{
 	Source: AgentDownload,
-	URL:    "https://github.com/buildkite/agent/releases/download/v4.12.0/buildkite-agent-darwin-arm64-4.12.0.tar.gz",
-	SHA256: "1849bde577e0b4df4c149e274773657c5000b076ae90db216ec14922671fcb17",
+	URL:    "https://github.com/buildkite/agent/releases/download/v4.19.0/buildkite-agent-darwin-arm64-4.19.0.tar.gz",
+	SHA256: "795f23b4df663595611c1f0c4785d96f4a036dcd916d4dc8448558c6c3fd6f98",
 }
 
 var sha256Format = regexp.MustCompile(`^[0-9a-f]{64}$`)
