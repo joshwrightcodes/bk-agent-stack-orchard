@@ -162,9 +162,10 @@ jobs:
                 '. + [{path: $path, mode: $mode, type: "blob", sha: null}]' <<<"$entries")
             fi
           done < <(git diff --name-only -z HEAD)
-          tree=$(jq -n --arg base "$(git rev-parse 'HEAD^{tree}')" --argjson tree "$entries" \
-            '{base_tree: $base, tree: $tree}' |
-            gh api "repos/${REPOSITORY}/git/trees" --input - --jq .sha)
+          # The entries hold whole files, and Linux limits one argument to 128 KiB, so they reach
+          # jq through stdin.
+          tree=$(jq --arg base "$(git rev-parse 'HEAD^{tree}')" '{base_tree: $base, tree: .}' \
+            <<<"$entries" | gh api "repos/${REPOSITORY}/git/trees" --input - --jq .sha)
           commit=$(jq -n --arg title "$TITLE" --arg tree "$tree" \
             --arg parent "$(git rev-parse HEAD)" \
             --arg note "Made by scripts/bump-upstream.py in the upstream workflow." \
