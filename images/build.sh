@@ -66,8 +66,8 @@ REGISTRY="${IMAGE_REGISTRY:-}"
 TAG="${IMAGE_TAG:-$(git -C "$HERE" describe --always --dirty --abbrev=12 --exclude='*' 2>/dev/null || date -u +%Y%m%d%H%M%S)}"
 
 # buildkite-agent, and the SHA-256 that its release publishes in its SHA256SUMS.
-AGENT_VERSION="4.19.0"
-AGENT_SHA256="795f23b4df663595611c1f0c4785d96f4a036dcd916d4dc8448558c6c3fd6f98"
+AGENT_VERSION="4.21.0"
+AGENT_SHA256="b3c4b0332f028bbba61523cc6abbc7bef0a6b3130f81171fdf88463690297715"
 
 # The Tart guest agent, and the SHA-256 that its release publishes. The vanilla image has none.
 GUEST_AGENT_VERSION="0.16.0"
