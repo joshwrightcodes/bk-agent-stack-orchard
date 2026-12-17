@@ -10,6 +10,7 @@
 package vmspec
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -166,9 +167,17 @@ func Build(r Request) (orchard.VM, error) {
 
 		StartupScript: &orchard.Script{
 			Transport:     string(r.Profile.StartupTransport),
-			ScriptContent: script(r.Profile.Agent.Source),
+			ScriptContent: script(r.Profile.Agent.Source, r.Profile.Checkout.SSHFrom != ""),
 			Env:           r.environment(name),
 		},
+	}
+
+	if len(r.Profile.HostDirs) > 0 {
+		dirs, err := hostDirs(r.Profile.HostDirs)
+		if err != nil {
+			return orchard.VM{}, err
+		}
+		vm.HostDirs = dirs
 	}
 
 	if r.Profile.StartupTransport == profile.TransportSSH {
@@ -208,13 +217,87 @@ const ImageTagsPath = "/usr/local/etc/bk-agent-stack-orchard/agent-tags"
 //
 // Orchard puts set -e and the export lines before the script, so the exit status of the agent is
 // that of the script.
-func script(source profile.AgentSource) string {
-	if source == profile.AgentImage {
-		return scriptPrelude + imageAgent
+func script(source profile.AgentSource, sshFromMount bool) string {
+	prelude := scriptPrelude
+	if sshFromMount {
+		prelude += sshFromMountStep
 	}
 
-	return scriptPrelude + downloadedAgent
+	if source == profile.AgentImage {
+		return prelude + imageAgent
+	}
+
+	return prelude + downloadedAgent
 }
+
+// hostDir is one host directory as the Orchard API takes it.
+type hostDir struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+	RO   bool   `json:"ro"`
+}
+
+// hostDirs gives the host directories of a profile, each one read-only. No setting of the profile
+// can make a mount writable.
+func hostDirs(dirs []profile.HostDir) (json.RawMessage, error) {
+	list := make([]hostDir, 0, len(dirs))
+	for _, dir := range dirs {
+		list = append(list, hostDir{Name: dir.Name, Path: dir.Path, RO: true})
+	}
+
+	body, err := json.Marshal(list)
+	if err != nil {
+		return nil, fmt.Errorf("the host directories: %w", err)
+	}
+
+	return body, nil
+}
+
+// sshMountVariable carries the guest path of the mount that checkout.sshFrom names.
+const sshMountVariable = "BKASO_SSH_MOUNT"
+
+// sshFromMountStep copies the SSH files of the mount of checkout.sshFrom into ~/.ssh. It waits up
+// to 10 s for the mount, copies only regular files with the names that it knows, and writes their
+// names, never their contents. A key that the host renames into place can be missing for a moment,
+// so the step tries three times before it fails. Then it turns ssh-keyscan off, so that the agent
+// checks the host key against known_hosts and nothing else.
+const sshFromMountStep = `mount_dir=$` + sshMountVariable + `
+waited=0
+until [ -d "$mount_dir" ]; do
+	if [ "$waited" -ge 10 ]; then
+		echo "the host directory $mount_dir of checkout.sshFrom did not appear in 10 s" >&2
+		exit 1
+	fi
+	sleep 1
+	waited=$((waited + 1))
+done
+mkdir -p "$HOME/.ssh"
+chmod 0700 "$HOME/.ssh"
+attempt=1
+while :; do
+	copied=
+	for file in config known_hosts id_ed25519 id_ecdsa id_rsa; do
+		if [ -f "$mount_dir/$file" ] && [ ! -L "$mount_dir/$file" ]; then
+			rm -f "$HOME/.ssh/$file"
+			if (umask 077 && cp "$mount_dir/$file" "$HOME/.ssh/$file"); then
+				chmod 0600 "$HOME/.ssh/$file"
+				copied="$copied $file"
+			fi
+		fi
+	done
+	case "$copied " in
+	*" known_hosts "*"id_"*) break ;;
+	esac
+	if [ "$attempt" -ge 3 ]; then
+		echo "the host directory $mount_dir of checkout.sshFrom needs known_hosts and a key (id_ed25519, id_ecdsa, or id_rsa), and gave:${copied:- nothing}" >&2
+		exit 1
+	fi
+	attempt=$((attempt + 1))
+	sleep 1
+done
+echo "copied from $mount_dir into ~/.ssh:$copied" >&2
+export BUILDKITE_NO_SSH_KEYSCAN=true
+`
 
 const scriptPrelude = `if ! sudo -n /usr/sbin/scutil --set HostName "$BUILDKITE_AGENT_NAME" ||
 	! sudo -n /usr/sbin/scutil --set LocalHostName "$BUILDKITE_AGENT_NAME" ||
@@ -327,6 +410,10 @@ func (r Request) environment(name string) map[string]string {
 		"BUILDKITE_AGENT_ACQUIRE_JOB": r.JobID.String(),
 		"BUILDKITE_AGENT_NAME":        name,
 		tagsVariable:                  r.agentTags(),
+	}
+
+	if r.Profile.Checkout.SSHFrom != "" {
+		env[sshMountVariable] = profile.GuestMountRoot + "/" + r.Profile.Checkout.SSHFrom
 	}
 
 	if r.Profile.Agent.Source == profile.AgentDownload {

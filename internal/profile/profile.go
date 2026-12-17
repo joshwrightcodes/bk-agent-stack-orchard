@@ -154,6 +154,13 @@ type Profile struct {
 	// Where the agent of each VM comes from. A value that is unset takes the value of
 	// defaults.agent.
 	Agent Agent `yaml:"agent,omitempty"`
+
+	// Directories of the worker host that each VM mounts read-only. Every pipeline on the queue
+	// can read them, so the controller warns at start.
+	HostDirs []HostDir `yaml:"hostDirs,omitempty"`
+
+	// How the agent of each VM authenticates its checkout.
+	Checkout Checkout `yaml:"checkout,omitempty"`
 }
 
 // Validate reports every rule that this profile breaks.
@@ -169,6 +176,7 @@ func (p Profile) Validate() error {
 	problems = append(problems, p.validateTransport()...)
 	problems = append(problems, p.validateVMVariables()...)
 	problems = append(problems, p.validateSoftnetAllow()...)
+	problems = append(problems, p.validateHostDirs()...)
 
 	// The configuration gives every profile its agent source before it validates the profile.
 	if p.Agent.Source != "" {
@@ -415,6 +423,12 @@ func (p Profile) Warnings() []string {
 		warnings = append(warnings, fmt.Sprintf(
 			"profile %q: image %q has no digest, so the image can change under the fleet",
 			p.Name, p.Image))
+	}
+
+	for _, dir := range p.HostDirs {
+		warnings = append(warnings, fmt.Sprintf(
+			"profile %q: hostDirs %q mounts %s of the worker host, read-only, in every VM of the "+
+				"profile, so every pipeline on the queue can read it", p.Name, dir.Name, dir.Path))
 	}
 
 	if len(p.SoftnetAllow) > 0 {
