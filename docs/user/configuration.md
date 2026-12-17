@@ -140,6 +140,11 @@ is required.
 | `profiles[].agent.source` | string | `defaults.agent.source` | download: the VM downloads the archive at url, checks it against sha256, and runs its agent. image: the VM runs the agent of the image, which must be v4. |
 | `profiles[].agent.url` | string | `defaults.agent.url` | The https URL of a buildkite-agent release archive for macOS on arm64. Set it with sha256. |
 | `profiles[].agent.sha256` | string | `defaults.agent.sha256` | The SHA-256 of the archive at url: 64 lower-case hexadecimal characters, in quotes. Set it with url. |
+| `profiles[].hostDirs` | list of objects |  | Directories of the worker host that each VM mounts read-only. Every pipeline on the queue can read them, so the controller warns at start. |
+| `profiles[].hostDirs[].name` | string |  | The name of the mount: lower-case letters, digits, and dashes. The guest sees the directory at /Volumes/My Shared Files/NAME. Required. |
+| `profiles[].hostDirs[].path` | string |  | The absolute path of the directory on every worker host that runs the VMs of this profile. Required. |
+| `profiles[].checkout` | object |  | How the agent of each VM authenticates its checkout. |
+| `profiles[].checkout.sshFrom` | string |  | The name of one of hostDirs. Before the agent starts, the startup script copies config, known_hosts, and the keys id_ed25519, id_ecdsa, and id_rsa from that mount into ~/.ssh, and turns off ssh-keyscan, so that the agent trusts only the host keys of known_hosts. |
 
 ## Environment variables
 

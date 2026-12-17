@@ -244,6 +244,25 @@
           "uniqueItems": true,
           "items": {"$ref": "#/definitions/ipv4Range"}
         },
+        "hostDirs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "path"],
+            "properties": {
+              "name": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+              "path": {"type": "string", "pattern": "^/[^:]+$"}
+            }
+          }
+        },
+        "checkout": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sshFrom": {"type": "string", "pattern": "^[a-z0-9-]+$"}
+          }
+        },
         "startupTransport": {"enum": ["tart-guest-agent", "ssh"]},
         "vmCredentials": {
           "type": "object",

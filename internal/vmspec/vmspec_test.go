@@ -535,3 +535,40 @@ func TestTheProfileOfAMachineReadsBackFromItsTags(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildMountsEveryHostDirReadOnly(t *testing.T) {
+	r := request()
+	r.Profile.HostDirs = []profile.HostDir{{Name: "ssh", Path: "/opt/bkaso/ssh"}}
+
+	var dirs []map[string]any
+	if err := json.Unmarshal(build(t, r).HostDirs, &dirs); err != nil {
+		t.Fatalf("HostDirs is not a JSON list: %v", err)
+	}
+
+	want := map[string]any{"name": "ssh", "path": "/opt/bkaso/ssh", "ro": true}
+	if len(dirs) != 1 || fmt.Sprint(dirs[0]) != fmt.Sprint(want) {
+		t.Errorf("HostDirs = %v, want [%v]", dirs, want)
+	}
+}
+
+func TestBuildCopiesTheSSHFilesOfTheMountOnlyWhenTheCheckoutAsks(t *testing.T) {
+	r := request()
+	r.Profile.HostDirs = []profile.HostDir{{Name: "ssh", Path: "/opt/bkaso/ssh"}}
+
+	plain := build(t, r).StartupScript
+	if strings.Contains(plain.ScriptContent, "BUILDKITE_NO_SSH_KEYSCAN") || plain.Env["BKASO_SSH_MOUNT"] != "" {
+		t.Error("a profile without checkout.sshFrom copies SSH files, want none")
+	}
+
+	r.Profile.Checkout = profile.Checkout{SSHFrom: "ssh"}
+	spec := build(t, r).StartupScript
+
+	if got := spec.Env["BKASO_SSH_MOUNT"]; got != "/Volumes/My Shared Files/ssh" {
+		t.Errorf("BKASO_SSH_MOUNT = %q, want the guest path of the mount", got)
+	}
+	copyAt := strings.Index(spec.ScriptContent, "export BUILDKITE_NO_SSH_KEYSCAN=true")
+	agentAt := strings.Index(spec.ScriptContent, "buildkite-agent\" start")
+	if copyAt < 0 || agentAt < 0 || copyAt > agentAt {
+		t.Error("the script does not turn off ssh-keyscan before the agent starts")
+	}
+}
