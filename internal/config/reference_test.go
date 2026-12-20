@@ -31,7 +31,7 @@ const (
 )
 
 // sources are the files that declare the types of the configuration file.
-var sources = []string{"config.go", "../profile/profile.go", "../profile/agent.go"}
+var sources = []string{"config.go", "../profile/profile.go", "../profile/agent.go", "../profile/hostdir.go"}
 
 // The defaults that a profile field takes from elsewhere, and not from its own zero value.
 var inherited = map[string]string{
