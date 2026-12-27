@@ -53,8 +53,8 @@ kubectl = "1.37.3"
 # interpreter. Renovate moves both ansible-core pins below in one pull request.
 python = "3.14.10"
 uv = "0.13.8"
-"pypi:ansible-core" = "2.22.0"
-"pypi:ansible-lint" = { version = "26.11.0", with = ["ansible-core==2.22.0"] }
+"pypi:ansible-core" = "2.22.1"
+"pypi:ansible-lint" = { version = "26.11.1", with = ["ansible-core==2.22.1"] }
 
 # Orchard runs the skeleton journey in synthetic mode, with no Mac and no Tart. The version MUST be
 # the minimum Orchard version of the target design, which scripts/check-deps.py confirms. Each
