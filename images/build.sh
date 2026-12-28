@@ -88,8 +88,8 @@ PILOT_SIMULATOR="${PILOT_SIMULATOR:-iPhone 17}"
 AGENT_TAGS_PATH="/usr/local/etc/bk-agent-stack-orchard/agent-tags"
 
 # Homebrew, from the package of its release, and the SHA-256 that GitHub gives for it.
-HOMEBREW_VERSION="7.0.21"
-HOMEBREW_SHA256="e202a560faad3b2e81c734789dccdfd7bd60f511eff15861d9e9c4464cce773b"
+HOMEBREW_VERSION="7.0.23"
+HOMEBREW_SHA256="29eee03b68ddb42bac6cb7ae153ed813fd13218b07135ca854c92e5aa17ea582"
 
 # The disk of the pilot: Xcode, its iOS simulator runtime, and the formulae need about 50 GB beside
 # macOS, and a job needs room for its build. Tart rounds a disk up to whole 4 KiB blocks, and then
